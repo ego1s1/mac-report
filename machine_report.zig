@@ -295,52 +295,15 @@ fn writeAll(w: anytype, s: []const u8) void {
     w.writeAll(s);
 }
 
-fn printHeader(w: anytype, current_len: usize) void {
-    const length = current_len + MAX_NAME_LEN + BORDERS_AND_PADDING;
-    writeAll(w, PINK);
-    writeAll(w, "╭");
-    for (0..length - 2) |_| writeAll(w, "─");
-    writeAll(w, "╮");
-    writeAll(w, RESET);
-    writeAll(w, "\n");
-}
-
-fn printCenteredData(w: anytype, text: []const u8, current_len: usize, color: []const u8) void {
-    const max_len = current_len + MAX_NAME_LEN - BORDERS_AND_PADDING;
-    const total_width: isize = @as(isize, @intCast(max_len)) + 12;
-    const text_w: isize = @intCast(getDisplayWidth(text));
-    var padding_left: isize = @divTrunc(total_width - text_w, 2);
-    var padding_right: isize = total_width - text_w - padding_left;
-    if (padding_left < 0) padding_left = 0;
-    if (padding_right < 0) padding_right = 0;
-    writeAll(w, PURPLE);
-    writeAll(w, "│");
-    writeAll(w, RESET);
-    for (0..@intCast(padding_left)) |_| writeAll(w, " ");
+fn printCenteredData(w: anytype, text: []const u8, _: usize, color: []const u8) void {
     writeAll(w, color);
     writeAll(w, BOLD);
     writeAll(w, text);
     writeAll(w, RESET);
-    for (0..@intCast(padding_right)) |_| writeAll(w, " ");
-    writeAll(w, PURPLE);
-    writeAll(w, "│");
-    writeAll(w, RESET);
     writeAll(w, "\n");
 }
 
-fn printDivider(w: anytype, side: []const u8, current_len: usize) void {
-    const left_symbol: []const u8 = if (std.mem.eql(u8, side, "top")) "├" else if (std.mem.eql(u8, side, "bottom")) "╰" else "├";
-    const right_symbol: []const u8 = if (std.mem.eql(u8, side, "top")) "┤" else if (std.mem.eql(u8, side, "bottom")) "╯" else "┤";
-    const length = current_len + MAX_NAME_LEN + BORDERS_AND_PADDING;
-    writeAll(w, CYAN);
-    writeAll(w, left_symbol);
-    for (0..length - 2) |_| writeAll(w, "─");
-    writeAll(w, right_symbol);
-    writeAll(w, RESET);
-    writeAll(w, "\n");
-}
-
-fn printData(w: anytype, name_in: []const u8, data_in: []const u8, current_len: usize, color: []const u8, emoji: []const u8) void {
+fn printData(w: anytype, name_in: []const u8, data_in: []const u8, _: usize, color: []const u8, emoji: []const u8) void {
     var name_buf: [64]u8 = undefined;
     var name: []const u8 = name_in;
     if (name_in.len > MAX_NAME_LEN) {
@@ -364,23 +327,13 @@ fn printData(w: anytype, name_in: []const u8, data_in: []const u8, current_len: 
     if (emoji.len > 0) {
         japanese_str = std.fmt.bufPrint(&japanese_buf, "{s} ", .{emoji}) catch emoji;
     }
-    const japanese_display_width: usize = if (emoji.len > 0) getDisplayWidth(japanese_str) else 0;
 
-    const left_border: usize = 2;
-    const right_border: usize = 2;
-    const colon: usize = 1;
-    const spacing: usize = 2;
-    const total_box_width = current_len + MAX_NAME_LEN + BORDERS_AND_PADDING;
-    const fixed_elements_width = left_border + name_display_width + colon + name_padding + spacing + japanese_display_width;
-    const target_data_width = if (total_box_width > fixed_elements_width + right_border) total_box_width - fixed_elements_width - right_border else 0;
-    _ = target_data_width;
 
     var data: []const u8 = data_in;
     var data_buf: [MAX_DATA_LEN + 8]u8 = undefined;
     if (!is_graph) {
         const data_display_width = getDisplayWidth(data);
         if (data_display_width >= MAX_DATA_LEN) {
-            // truncate to MAX_DATA_LEN-4 visible chars (approx by bytes for ASCII)
             var visible: usize = 0;
             var cut_i: usize = 0;
             var i: usize = 0;
@@ -397,13 +350,6 @@ fn printData(w: anytype, name_in: []const u8, data_in: []const u8, current_len: 
         }
     }
 
-    const graph_display_width = getDisplayWidth(data);
-    const total_content_width = left_border + name_display_width + colon + name_padding + spacing + japanese_display_width + graph_display_width + right_border;
-    const data_padding: usize = if (total_content_width < total_box_width) total_box_width - total_content_width else 0;
-
-    writeAll(w, PURPLE);
-    writeAll(w, "│ ");
-    writeAll(w, RESET);
     writeAll(w, color);
     writeAll(w, BOLD);
     writeAll(w, name);
@@ -413,10 +359,6 @@ fn printData(w: anytype, name_in: []const u8, data_in: []const u8, current_len: 
     writeAll(w, "  ");
     writeAll(w, japanese_str);
     writeAll(w, data);
-    for (0..data_padding) |_| writeAll(w, " ");
-    writeAll(w, PURPLE);
-    writeAll(w, " │");
-    writeAll(w, RESET);
     writeAll(w, "\n");
 }
 
@@ -465,51 +407,6 @@ fn getKernelVersion(buf: []u8) []const u8 {
     if (v.len == 0) return "unknown";
     if (std.mem.indexOfScalar(u8, v, '\n')) |nl| return v[0..nl];
     return v;
-}
-
-fn getHostname(buf: []u8) []const u8 {
-    var tmp: [256]u8 = undefined;
-    if (c.gethostname(&tmp, tmp.len) != 0) return "unknown";
-    const z = std.mem.sliceTo(&tmp, 0);
-    const n = @min(z.len, buf.len);
-    @memcpy(buf[0..n], z[0..n]);
-    return buf[0..n];
-}
-
-fn getMachineIP(buf: []u8) []const u8 {
-    var ifaddrs_ptr: ?*c.ifaddrs = null;
-    if (c.getifaddrs(&ifaddrs_ptr) != 0) return "unknown";
-    defer c.freeifaddrs(ifaddrs_ptr);
-
-    var it = ifaddrs_ptr;
-    while (it) |ifa| : (it = ifa.*.ifa_next) {
-        const addr = ifa.*.ifa_addr orelse continue;
-        if (addr.*.sa_family != c.AF_INET) continue;
-        const name = std.mem.sliceTo(ifa.*.ifa_name, 0);
-        if (std.mem.startsWith(u8, name, "lo")) continue;
-        const sin: *const c.sockaddr_in = @ptrCast(@alignCast(addr));
-        var ip_str: [c.INET_ADDRSTRLEN]u8 = undefined;
-        if (c.inet_ntop(c.AF_INET, &sin.*.sin_addr, &ip_str, c.INET_ADDRSTRLEN) != null) {
-            const z = std.mem.sliceTo(&ip_str, 0);
-            const n = @min(z.len, buf.len);
-            @memcpy(buf[0..n], z[0..n]);
-            return buf[0..n];
-        }
-    }
-    return "unknown";
-}
-
-fn getClientIP(buf: []u8) []const u8 {
-    const ssh = c.getenv("SSH_CLIENT") orelse return "N/A";
-    const z = std.mem.sliceTo(ssh, 0);
-    if (std.mem.indexOfScalar(u8, z, ' ')) |sp| {
-        const n = @min(sp, buf.len);
-        @memcpy(buf[0..n], z[0..n]);
-        return buf[0..n];
-    }
-    const n = @min(z.len, buf.len);
-    @memcpy(buf[0..n], z[0..n]);
-    return buf[0..n];
 }
 
 fn getCurrentUser(buf: []u8) []const u8 {
@@ -667,37 +564,6 @@ fn getLastLoginTime(buf: []u8) []const u8 {
     return std.fmt.bufPrint(buf, "{s} {d}:{s} {s}", .{ day, hour, mm, period }) catch "N/A";
 }
 
-fn getDNS(out: *[3][]const u8, storage: *[3][128]u8) usize {
-    const stream = c.popen("/usr/sbin/scutil --dns 2>/dev/null", "r") orelse {
-        out[0] = "N/A";
-        return 1;
-    };
-    defer _ = c.pclose(stream);
-
-    var line_buf: [512]u8 = undefined;
-    var count: usize = 0;
-    while (count < 3) {
-        const got = c.fgets(&line_buf, @intCast(line_buf.len), stream);
-        if (got == null) break;
-        const line = std.mem.sliceTo(&line_buf, 0);
-        if (std.mem.indexOf(u8, line, "nameserver[0]") == null) continue;
-        const colon = std.mem.indexOfScalar(u8, line, ':') orelse continue;
-        var ip = line[colon + 1 ..];
-        while (ip.len > 0 and (ip[0] == ' ' or ip[0] == '\t')) ip = ip[1..];
-        while (ip.len > 0 and (ip[ip.len - 1] == '\n' or ip[ip.len - 1] == '\r' or ip[ip.len - 1] == ' ')) ip = ip[0 .. ip.len - 1];
-        if (ip.len == 0) continue;
-        const n = @min(ip.len, storage[count].len);
-        @memcpy(storage[count][0..n], ip[0..n]);
-        out[count] = storage[count][0..n];
-        count += 1;
-    }
-    if (count == 0) {
-        out[0] = "N/A";
-        return 1;
-    }
-    return count;
-}
-
 fn writeStdout(bytes: []const u8) void {
     var off: usize = 0;
     while (off < bytes.len) {
@@ -724,16 +590,9 @@ const FixedBuf = struct {
 pub fn main() void {
     var os_buf: [128]u8 = undefined;
     var kernel_buf: [512]u8 = undefined;
-    var host_buf: [256]u8 = undefined;
-    var ip_buf: [64]u8 = undefined;
-    var client_buf: [128]u8 = undefined;
     var user_buf: [128]u8 = undefined;
     var uptime_buf: [64]u8 = undefined;
     var login_buf: [64]u8 = undefined;
-    var dns_storage: [3][128]u8 = undefined;
-    var dns_ptrs: [3][]const u8 = .{ "N/A", "N/A", "N/A" };
-
-    const dns_count = getDNS(&dns_ptrs, &dns_storage);
 
     const os_name_raw = getOSName(&os_buf);
     var os_lower_buf: [128]u8 = undefined;
@@ -741,14 +600,6 @@ pub fn main() void {
 
     var kernel_lower_buf: [512]u8 = undefined;
     const os_kernel = toLowerBuf(&kernel_lower_buf, getKernelVersion(&kernel_buf));
-
-    var host_lower_buf: [256]u8 = undefined;
-    const net_hostname = toLowerBuf(&host_lower_buf, getHostname(&host_buf));
-
-    const net_machine_ip = getMachineIP(&ip_buf);
-
-    var client_lower_buf: [128]u8 = undefined;
-    const net_client_ip = toLowerBuf(&client_lower_buf, getClientIP(&client_buf));
 
     var user_lower_buf: [128]u8 = undefined;
     const net_current_user = toLowerBuf(&user_lower_buf, getCurrentUser(&user_buf));
@@ -798,9 +649,6 @@ pub fn main() void {
         "SYSTEM STATUS REPORT",
         os_name,
         os_kernel,
-        net_hostname,
-        net_machine_ip,
-        net_client_ip,
         net_current_user,
         cpu_model_lower,
         cpu_cores_str,
@@ -809,7 +657,6 @@ pub fn main() void {
         mem_usage_str,
         disk_usage_str,
         login_time,
-        "N/A",
         uptime,
     };
     const current_len = maxLength(&all_strings);
@@ -833,26 +680,14 @@ pub fn main() void {
     const mem_graph = drawBarGraph(&mem_graph_buf, mem.percent, graph_width);
     const disk_graph = drawBarGraph(&disk_graph_buf, disk.percent, graph_width);
 
-    printHeader(w, current_len);
     printCenteredData(w, "✧･ﾟ: *✧･ﾟ:* SYSTEM STATUS REPORT *:･ﾟ✧*:･ﾟ✧", current_len, PINK);
     printCenteredData(w, "uwu TR-1000 Machine Report (◕‿◕✿)", current_len, CYAN);
-    printDivider(w, "top", current_len);
+    writeAll(w, "\n");
 
     printData(w, "os", os_name, current_len, CYAN, "");
     printData(w, "kernel", os_kernel, current_len, CYAN, "");
-    printDivider(w, "", current_len);
-
-    printData(w, "hostname", net_hostname, current_len, BLUE, "");
-    printData(w, "machine ip", net_machine_ip, current_len, BLUE, "");
-    printData(w, "client ip", net_client_ip, current_len, BLUE, "");
-    var i: usize = 0;
-    while (i < dns_count) : (i += 1) {
-        var dns_label_buf: [32]u8 = undefined;
-        const dns_label = std.fmt.bufPrint(&dns_label_buf, "dns ip {d}", .{i + 1}) catch "dns ip";
-        printData(w, dns_label, dns_ptrs[i], current_len, BLUE, "");
-    }
     printData(w, "user", net_current_user, current_len, PURPLE, "");
-    printDivider(w, "", current_len);
+    writeAll(w, "\n");
 
     printData(w, "processor", cpu_model_lower, current_len, YELLOW, JAPANESE_CPU);
     printData(w, "cores", cpu_cores_str, current_len, YELLOW, "");
@@ -861,22 +696,20 @@ pub fn main() void {
     printData(w, "load 1m", cpu_1_graph, current_len, GREEN, "");
     printData(w, "load 5m", cpu_5_graph, current_len, GREEN, "");
     printData(w, "load 15m", cpu_15_graph, current_len, GREEN, "");
-    printDivider(w, "", current_len);
+    writeAll(w, "\n");
 
     printData(w, "volume", disk_usage_str, current_len, PINK, JAPANESE_DISK);
     printData(w, "disk usage", disk_graph, current_len, PINK, "");
-    printDivider(w, "", current_len);
+    writeAll(w, "\n");
 
     printData(w, "memory", mem_usage_str, current_len, PURPLE, JAPANESE_MEM);
     printData(w, "usage", mem_graph, current_len, PURPLE, "");
-    printDivider(w, "", current_len);
+    writeAll(w, "\n");
 
     printData(w, "last login", login_time, current_len, CYAN, JAPANESE_TIME);
     var uptime_lower_buf: [64]u8 = undefined;
     const uptime_lower = toLowerBuf(&uptime_lower_buf, uptime);
     printData(w, "uptime", uptime_lower, current_len, GREEN, "");
-
-    printDivider(w, "bottom", current_len);
 
     writeStdout(fbs.getWritten());
 }
